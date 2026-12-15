@@ -18,7 +18,8 @@
         <button class="tool" id="theme" aria-label="Switch to dark mode" title="Switch to dark mode">{{Moon}}{{Sun}}</button>
       </div>
     </header>
-    <div class="screen">
+    <div class="screen" id="glass">
+      <canvas id="lcd-fx" aria-hidden="true"></canvas>
       <div class="status-strip" aria-hidden="true"><span id="mode">READY</span><span class="bars"></span></div>
       <div class="line">
         <button id="copy" class="tool" aria-label="Copy displayed value" title="Copy displayed value">{{Copy}}{{Check}}</button>
@@ -44,8 +45,8 @@
     </div>
     <footer>
       <button class="tool" id="shortcuts" aria-haspopup="dialog">{{Keyboard}} Shortcuts</button>
-      <span class="vents" aria-hidden="true"></span>
-      <span class="model">F–01<span class="pilot" aria-hidden="true"></span></span>
+      <button class="tool" id="fx" aria-label="Visual effects" title="Toggle visual effects (F)" aria-pressed="true"><span aria-hidden="true"></span>FX</button>
+      <span class="model">F–01<span id="pilot" class="pilot" aria-hidden="true"></span></span>
     </footer>
   </main>
   <dialog aria-labelledby="heading">
@@ -65,6 +66,7 @@
           <dt>Percent</dt><dd>%</dd>
           <dt>Erase last digit</dt><dd>Backspace</dd>
           <dt>All clear</dt><dd>Esc</dd>
+          <dt>Toggle effects</dt><dd>F</dd>
           <dt>Toggle sound</dt><dd>M</dd>
           <dt>History</dt><dd>H</dd>
           <dt>Shortcuts</dt><dd>?</dd>

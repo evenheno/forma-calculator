@@ -120,7 +120,7 @@ output {display:block}
   border-radius:16px;border:1px solid #15203524;
   background:radial-gradient(ellipse at 50% 90%,#ffffff0a 44%,#101d3008 85%,transparent 100%),linear-gradient(165deg,var(--top),var(--bottom));
   box-shadow:inset 0 2px 1px var(--glint),inset 0 -2px 3px #17213209,0 4px var(--sidewall),0 5px 2px #121a2a54,0 7px 8px #0d1b2d26;
-  transition:transform .085s,box-shadow .085s,filter .12s;
+  position:relative;overflow:hidden;
 }
 .keys .function {--top:var(--alt);--bottom:var(--alt-end);--sidewall:var(--lip)}
 .keys .clear {--top:#ffe7dc;--bottom:#ffcfb7;--sidewall:#dba38a;color:#952905;font-weight:650;font-size:21px}
@@ -139,7 +139,6 @@ main footer {height:var(--bottom-row);color:var(--soft);padding-top:5px;display:
 #shortcuts:hover,#close:hover {background:var(--tool-hover)}
 .model {justify-self:end;font:700 12px/1 monospace;letter-spacing:1.5px;gap:8px}
 .pilot {width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:inset 0 1px 2px #84270966,0 0 5px #fd702666}
-.vents {width:53px;height:12px;background:repeating-linear-gradient(90deg,var(--metal) 0 3px,transparent 3px 8px);transform:skew(-18deg);opacity:.65}
 dialog article {max-width:min(92vw,390px);border-radius:22px;margin:0;padding:22px}
 dialog article>header {padding:10px 18px;margin:-22px -22px 18px}
 dialog::backdrop {background:#11182436}
@@ -165,7 +164,6 @@ dd {margin:0;text-align:right;font-weight:600}
 }
 @media (max-width:360px) {
   .keys {column-gap:8px}
-  .vents {width:36px}
   .tools {gap:0}
   h1 {font-size:22px;gap:8px}
   #shortcuts {font-size:12px}
@@ -187,7 +185,6 @@ dd {margin:0;text-align:right;font-weight:600}
   main footer {grid-area:3 / 1;height:46px}
   h1 {font-size:21px;gap:7px}
   .tools {gap:0}
-  .vents {width:29px}
   .bars {display:none}
   #shortcuts {font-size:12px}
 }
@@ -200,9 +197,8 @@ dd {margin:0;text-align:right;font-weight:600}
 }
 @media (max-width:300px) {
   .tools {gap:0}
-  .mark,.vents {display:none}
   #notice {font-size:9px;right:35px}
-  main footer {grid-template-columns:1fr auto}
+  .mark,#shortcuts svg {display:none}
 }
 @media (prefers-reduced-motion:reduce) {
   .keys button:is(:active,.pressed) {transform:none;filter:brightness(.88)}
@@ -213,3 +209,65 @@ dd {margin:0;text-align:right;font-weight:600}
   .keys button {border:1px solid ButtonText}
   .keys .selected {outline:2px solid Highlight}
 }
+
+/* FX never owns a pointer target on the screen or contributes to layout. */
+#glass {isolation:isolate;outline:2px solid transparent}
+#lcd-fx {
+  position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;
+  border-radius:11px;
+}
+#digits {transform-origin:96% center}
+#fx {
+  position:relative;gap:6px;min-width:58px;justify-self:center;
+  border-radius:10px;font:700 12px/1 monospace;letter-spacing:1.2px;
+}
+#fx:before {
+  content:"";position:absolute;inset:8px 0;border-radius:20px;
+  box-shadow:inset 0 1px 3px #0f21384d,0 1px 1px var(--rim);
+  background:#6270830c;
+}
+#fx span {
+  width:7px;height:7px;border-radius:50%;background:var(--metal);
+  box-shadow:inset 0 1px 2px #0d202966;
+}
+#fx[aria-pressed=true] span {
+  background:#07826f;box-shadow:0 0 6px #0cc7a999,inset 0 1px 2px #036455;
+}
+[data-theme=dark] #fx[aria-pressed=true] span {background:#7affdb;box-shadow:0 0 8px #3ef2c9}
+#fx[aria-disabled=true] {opacity:.65;cursor:default}
+#fx:hover:before {background:var(--tool-hover)}
+.spark {
+  position:absolute;pointer-events:none;left:50%;top:50%;width:230%;aspect-ratio:1;opacity:0;
+  border-radius:50%;background:radial-gradient(circle,#ffbd8022 0%,#ffab6066 36%,#ffa96200 67%);
+}
+.operator .spark,.equal .spark {background:radial-gradient(circle,#fff8df66 0%,#fff5df88 30%,transparent 65%)}
+[data-fx=on] .keys button {
+  transition:transform .32s cubic-bezier(.2,1.8,.36,1),box-shadow .21s ease-out,filter .16s;
+}
+[data-fx=on] .keys button:is(:active,.pressed) {
+  transition:transform 55ms ease-out,box-shadow 55ms ease-out;
+  transform:translateY(4px) scale(.973);
+}
+[data-fx=off] .keys button:is(:active,.pressed) {transform:none;filter:brightness(.88)}
+[data-fx=on] .tool svg {transition:transform .24s cubic-bezier(.2,1.6,.4,1)}
+[data-fx=on] .tool:active svg {transform:scale(.84)}
+[data-fx=on] .light-up {animation:ignite .145s ease-out both}
+[data-fx=on] dialog[open] article {animation:panel-in .235s cubic-bezier(.19,.98,.46,1.05)}
+[data-fx=on] #copy.done svg {animation:confirm .26s cubic-bezier(.16,1.65,.35,1)}
+[data-fx=on] .filled:after {animation:confirm .26s ease-out}
+[data-fx=on] .mark i {animation:stripe .46s ease-out backwards}
+[data-fx=on] .mark i:nth-child(2) {animation-delay:55ms}
+[data-fx=on] .mark i:nth-child(3) {animation-delay:110ms}
+@media(hover:hover) and (pointer:fine) {
+  [data-fx=on] .keys button:hover:not(:active):not(.pressed) {transform:translateY(-1.5px);filter:brightness(1.035)}
+  [data-fx=on] .tool:hover svg {transform:scale(1.09)}
+}
+@media(max-width:325px),(min-width:550px) and (max-height:540px) and (max-width:610px) {
+  #shortcuts {gap:4px;font-size:11px}
+  #shortcuts svg {width:16px}
+  #fx {min-width:50px}
+}
+@keyframes stripe {from {opacity:.15;transform:translateY(6px) scaleY(.3)} to {opacity:1;transform:none}}
+@keyframes confirm {from {opacity:.3;transform:scale(.55)} to {opacity:1;transform:scale(1)}}
+@keyframes ignite {from {opacity:.45} to {opacity:1}}
+@keyframes panel-in {from {opacity:0;transform:translateY(10px) scale(.978)} to {opacity:1;transform:none}}

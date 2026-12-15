@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { fragment, vertex } from '../src/effects.ts';
 
 execFileSync(process.execPath, ['scripts/build.mjs']);
 const html = readFileSync('dist/index.html', 'utf8');
@@ -31,6 +32,8 @@ class ElementStub {
   className = '';
   classList = { add() {}, remove() {}, toggle() {} };
   onclick!: () => void;
+  addEventListener() {}
+  querySelector(selector: string) { return this.children.find(child => '.' + child.className === selector); }
   append(child: ElementStub) { this.children.push(child); }
   replaceChildren(row?: ElementStub) { this.children = row?.children ?? []; }
   showModal() { this.open = true; }
@@ -59,6 +62,7 @@ function mounted(environment: Record<string, unknown> = {}) {
   runInNewContext(script, {
     document, HTMLButtonElement: ElementStub, setTimeout() {},
     window: { setTimeout() {}, clearTimeout() {} },
+    requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     ResizeObserver: class { observe() {} },
     ...environment
   }, { timeout: 1500 });
@@ -74,7 +78,7 @@ test('mixed keypad and keyboard input reaches the shipped display', () => {
   assert.equal(element('spoken').textContent, '0.1 + 0.2 = 0.3');
   const row = element('digits').children;
   assert.equal(row.at(-2)?.className, 'point');
-  assert.equal(row.at(-1)?.children.filter(piece => piece.className.endsWith('lit')).length, 5);
+  assert.equal(row.at(-1)?.children.filter(piece => piece.className.split(' ').includes('lit')).length, 5);
   type('Enter');
   assert.equal(element('spoken').textContent, '0.3 + 0.2 = 0.5');
 });
@@ -156,4 +160,66 @@ test('M toggles the sound preference and does not bubble through dialogs', () =>
   element('close').onclick();
   element('sound').onclick();
   assert.equal(saves.get('forma.sound'), 'off');
+});
+
+test('FX shortcut and button share a saved preference, independent of sound', () => {
+  const saves = new Map([['forma.fx', 'off']]);
+  const localStorage = {
+    getItem: (key: string) => saves.get(key),
+    setItem: (key: string, value: string) => saves.set(key, value)
+  };
+  const { root, type, element } = mounted({ localStorage });
+  assert.equal(root.dataset.fx, 'off');
+  type('F');
+  assert.equal(element('fx').attributes['aria-pressed'], 'true');
+  assert.equal(saves.get('forma.fx'), 'on');
+  element('fx').onclick();
+  assert.equal(saves.get('forma.fx'), 'off');
+  assert.equal(saves.has('forma.sound'), false);
+});
+
+test('system motion limits override FX and react to changes during a calculation', () => {
+  let sync!: Function;
+  let frames = 0;
+  const media = { matches: true, addEventListener(_: string, callback: Function) { sync = callback; } };
+  const { root, type, element } = mounted({
+    window: { matchMedia: () => media, setTimeout() {}, clearTimeout() {} },
+    requestAnimationFrame: () => ++frames
+  });
+  type('f');
+  ['6','*'].forEach(type);
+  assert.equal(root.dataset.fx, 'off');
+  assert.equal(frames, 0);
+  media.matches = false;
+  sync();
+  assert.equal(root.dataset.fx, 'on');
+  type('7');
+  media.matches = true;
+  sync();
+  type('=');
+  assert.equal(element('spoken').textContent, '6 × 7 = 42');
+  assert.equal(root.dataset.fx, 'off');
+});
+
+test('the minified app ships both shaders intact and survives shader rejection', () => {
+  let render!: FrameRequestCallback;
+  const { element, type } = mounted({
+    window: { devicePixelRatio: 1, setTimeout() {}, clearTimeout() {} },
+    requestAnimationFrame(callback: FrameRequestCallback) { render = callback; return 1; }
+  });
+  const sources: string[] = [];
+  const canvas = Object.assign(element('lcd-fx'), {
+    clientHeight: 120,
+    getContext: () => ({
+      createProgram: () => ({}), createBuffer: () => ({}), createShader: () => ({}),
+      shaderSource(_: unknown, source: string) { sources.push(source); },
+      compileShader() {}, attachShader() {}, deleteShader() {}, bindAttribLocation() {},
+      linkProgram() {}, getProgramParameter: () => false, deleteProgram() {}, deleteBuffer() {}
+    })
+  });
+  render(0);
+  assert.deepEqual(sources, [vertex, fragment]);
+  assert.equal((canvas.style as CSSStyleDeclaration).visibility, 'hidden');
+  ['7', '*', '9', '='].forEach(type);
+  assert.equal(element('spoken').textContent, '7 × 9 = 63');
 });

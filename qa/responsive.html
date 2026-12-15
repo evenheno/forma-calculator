@@ -64,10 +64,11 @@ async function audit([width, height], index) {
       && box.top >= outer.top - 1 && box.bottom <= outer.bottom + 1;
     const windowBox = {left:0, top:0, right:width, bottom:height};
     const buttons = doc.querySelectorAll('main button');
-    check(buttons.length === 25, 'control count');
+    check(buttons.length === 26, 'control count');
     check(get('#spoken').textContent.trim() === '0', 'initial display');
     check(doc.documentElement.scrollWidth <= width + 1 && doc.documentElement.scrollHeight <= height + 1, 'page overflow');
     check(rect('h1').right <= rect('.tools').left + 1, 'header overlap');
+    check(rect('#shortcuts').right <= rect('#fx').left && rect('#fx').right <= rect('.model').left, 'footer overlap');
     check(rect('.screen').right <= rect('.keys').left || rect('.screen').bottom <= rect('.keys').top, 'panel overlap');
     for (const button of buttons) {
       const box = button.getBoundingClientRect();

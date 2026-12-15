@@ -3,13 +3,13 @@ import { stripTypeScriptTypes } from 'node:module';
 import terser from '../vendor/terser.cjs';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const [page, engine, sound, display, ui, css, pico, paths, picoLicense, iconLicense] = await Promise.all([
-  'src/index.html', 'src/calculator.ts', 'src/sound.ts', 'src/display.ts', 'src/main.ts', 'src/style.css',
+const [page, engine, sound, display, effects, ui, css, pico, paths, picoLicense, iconLicense] = await Promise.all([
+  'src/index.html', 'src/calculator.ts', 'src/sound.ts', 'src/display.ts', 'src/effects.ts', 'src/main.ts', 'src/style.css',
   'vendor/pico.min.css', 'vendor/icons.json', 'vendor/pico.LICENSE', 'vendor/lucide.LICENSE'
 ].map(read));
 
 // Only the controller imports modules. Inline each dependency in its own scope.
-const sources = new Map([['calculator', engine], ['sound', sound], ['display', display]]);
+const sources = new Map([['calculator', engine], ['sound', sound], ['display', display], ['effects', effects]]);
 const link = /^import \{ ([\w, ]+) \} from '\.\/(\w+)\.ts';/gm;
 const js = stripTypeScriptTypes(ui).replace(link, (_, names, name) => {
   if (!sources.has(name)) throw Error('Unexpected module ' + name);
