@@ -1,4 +1,6 @@
 import { initial, press, recall, format, label, symbols } from './calculator.ts';
+import { KeySounds } from './sound.ts';
+import { fitDisplay } from './display.ts';
 
 const byId = (id: string) => document.getElementById(id)!;
 const root = document.documentElement;
@@ -24,8 +26,10 @@ const masks: Record<string, string> = {
 
 function draw(text: string) {
   const display = byId('digits');
-  display.replaceChildren();
-  for (const char of text) {
+  const { size, padding } = fitDisplay(text, display.clientWidth, display.clientHeight || 64);
+  display.style.fontSize = size + 'px';
+  const row = document.createDocumentFragment();
+  for (const char of ' '.repeat(padding) + text) {
     const glyph = document.createElement('span');
     glyph.className = char === '.' ? 'point' : 'glyph';
     if (char !== '.') {
@@ -35,10 +39,9 @@ function draw(text: string) {
         glyph.append(piece);
       }
     }
-    display.append(glyph);
+    row.append(glyph);
   }
-  // Fit long entries and a leading minus, including on narrow phones.
-  display.style.fontSize = Math.min(64, display.clientWidth / (text.length * 0.62)) + 'px';
+  display.replaceChildren(row);
 }
 
 function render() {
@@ -47,6 +50,9 @@ function render() {
   const pending = state.pending;
   const expression = pending ? label(pending.left) + ' ' + symbols[pending.op]
     : state.expression ? state.expression + ' =' : '';
+  byId('mode').textContent = state.error ? 'ERROR' : pending ? 'INPUT'
+    : state.expression ? 'RESULT' : state.entry ? 'INPUT' : 'READY';
+  byId('mode').classList.toggle('warning', !!state.error);
   byId('expression').textContent = state.error ? 'AC or type a number' : expression + (approximate ? ' ≈' : '');
   byId('spoken').textContent = state.error ?? (expression + (approximate ? ' approximately ' : ' ') + value);
   byId('digits').classList.toggle('error', !!state.error);
@@ -59,9 +65,44 @@ function render() {
   }
 }
 
+const sounds = new KeySounds();
+let audible = false;
+
+function setSound(enabled: boolean) {
+  audible = enabled;
+  if (!enabled) sounds.mute();
+  const button = byId('sound');
+  button.setAttribute('aria-pressed', String(enabled));
+  button.title = (enabled ? 'Mute' : 'Enable') + ' key sounds (M)';
+}
+
+function saveSound(enabled: boolean) {
+  setSound(enabled);
+  try { localStorage.setItem('forma.sound', enabled ? 'on' : 'off'); } catch { /* session only */ }
+}
+
+function feedback(key: string, failed = false) {
+  if (!audible) return;
+  void sounds.play(key, failed).then(ok => {
+    if (!ok && audible) {
+      saveSound(false);
+      notify('Sound unavailable');
+    }
+  });
+}
+
+function toggleSound() {
+  saveSound(!audible);
+  if (audible) feedback('=');
+}
+
+try { setSound(localStorage.getItem('forma.sound') === 'on'); } catch { setSound(false); }
+byId('sound').onclick = toggleSound;
+
 function input(key: string) {
   const before = state;
   state = press(state, key);
+  if (before !== state) feedback(key, !!state.error);
   byId('copy').classList.remove('done');
   notify(before === state && /^[0-9.]$/.test(key) && !(key === '.' && state.entry?.includes('.')) ? '12 digit limit' : '');
   render();
@@ -146,6 +187,11 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Enter' && tabNavigation && event.target instanceof HTMLButtonElement) return;
   if (event.key === 'Tab') tabNavigation = true;
   const key = event.key.toLowerCase();
+  if (key === 'm') {
+    event.preventDefault();
+    if (!event.repeat) toggleSound();
+    return;
+  }
   if (key === 'h' || key === '?') {
     event.preventDefault();
     openPanel(key === 'h');
@@ -162,5 +208,8 @@ document.addEventListener('keydown', event => {
   setTimeout(() => button.classList.remove('pressed'), 100);
 });
 
-new ResizeObserver(render).observe(byId('digits'));
+// Size changes should not re-announce a calculation to assistive technology.
+new ResizeObserver(() => {
+  if (!state.error) draw(state.entry ?? format(state.value).text);
+}).observe(byId('digits'));
 render();

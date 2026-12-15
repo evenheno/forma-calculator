@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forma · Responsive QA</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0 auto; padding: 24px; max-width: 1120px; font: 15px/1.45 system-ui; color: #202b38; background: #edf0f4 }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.8px }
+  p { margin: 6px 0 20px }
+  #summary { font-weight: bold }
+  #cases { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: 16px }
+  article { padding: 14px; border: 1px solid #ccd4df; border-radius: 16px; background: white }
+  h2 { margin: 0 0 12px; font-size: 15px }
+  .view { overflow: hidden; border-radius: 8px; margin: auto }
+  iframe { border: none; transform-origin: top left }
+  .pass { color: #116651 }
+  .fail { color: #aa3107 }
+</style>
+<h1>Forma · Responsive QA</h1>
+<p>Each preview runs the production build in a fixed viewport. Checks cover the keypad, long values, error recovery, dialogs and both themes. Use any preview to try the controls.</p>
+<p role="status" id="summary">Running checks…</p>
+<div id="cases"></div>
+<script type="module">
+const source = /* INLINE_APP */ "";
+const sizes = [[320,568],[360,640],[390,844],[412,915],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1440,900],[550,540],[549,541]];
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+async function audit([width, height], index) {
+  const article = document.createElement('article');
+  const title = document.createElement('h2');
+  const view = document.createElement('div');
+  const frame = document.createElement('iframe');
+  const label = width + ' × ' + height;
+  title.textContent = frame.title = label;
+  frame.width = String(width);
+  frame.height = String(height);
+  // Keep QA isolated from saved preferences and prevent clipboard access.
+  frame.setAttribute('allow', "clipboard-write 'none'");
+  view.className = 'view';
+  article.append(title, view);
+  document.querySelector('#cases').append(article);
+  const resize = () => {
+    const scale = Math.min(1, (article.clientWidth - 28) / width, 430 / height);
+    view.style.width = width * scale + 'px';
+    view.style.height = height * scale + 'px';
+    frame.style.transform = 'scale(' + scale + ')';
+  };
+  new ResizeObserver(resize).observe(article);
+  resize();
+  const loaded = new Promise(resolve => frame.onload = resolve);
+  frame.srcdoc = source;
+  view.append(frame);
+  const issues = new Set();
+  try {
+    await loaded;
+    await nextFrame();
+    const doc = frame.contentDocument;
+    const get = s => doc.querySelector(s);
+    const rect = s => get(s).getBoundingClientRect();
+    const check = (ok, why) => { if (!ok) issues.add(why); };
+    const tap = key => get('[data-key="' + key + '"]').click();
+    const sequence = keys => Array.from(keys, tap);
+    const inside = (box, outer) => box.left >= outer.left - 1 && box.right <= outer.right + 1
+      && box.top >= outer.top - 1 && box.bottom <= outer.bottom + 1;
+    const windowBox = {left:0, top:0, right:width, bottom:height};
+    const buttons = doc.querySelectorAll('main button');
+    check(buttons.length === 25, 'control count');
+    check(get('#spoken').textContent.trim() === '0', 'initial display');
+    check(doc.documentElement.scrollWidth <= width + 1 && doc.documentElement.scrollHeight <= height + 1, 'page overflow');
+    check(rect('h1').right <= rect('.tools').left + 1, 'header overlap');
+    check(rect('.screen').right <= rect('.keys').left || rect('.screen').bottom <= rect('.keys').top, 'panel overlap');
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      check(inside(box, windowBox), 'off-screen control');
+      check(box.width >= 43.99 && box.height >= 43.99, 'small touch target');
+    }
+    const checkDisplay = () => {
+      const box = rect('#digits');
+      for (const segment of doc.querySelectorAll('#digits > span')) {
+        check(inside(segment.getBoundingClientRect(), box), 'clipped number');
+      }
+      check(rect('#expression').bottom <= box.top + 1, 'overlapping expression');
+    };
+    for (let theme = 0; theme < 2; theme++) {
+      tap('Escape');
+      tap('F9');
+      sequence('0.12345678901');
+      checkDisplay();
+      sequence('+0.12345678901=');
+      checkDisplay();
+      sequence('1/0=');
+      check(get('#spoken').textContent === 'Cannot divide by zero', 'division error');
+      sequence('6*7=');
+      check(get('#spoken').textContent.endsWith('42'), 'error recovery');
+      get('#theme').click();
+    }
+    for (const panel of ['#history', '#shortcuts']) {
+      get(panel).click();
+      check(get('dialog').open && inside(rect('dialog article'), windowBox), 'dialog overflow');
+      get('#close').click();
+    }
+    if (index % 2) get('#theme').click();
+    tap('Escape');
+    sequence('128*36=');
+  } catch (error) { issues.add(error.message); }
+  title.textContent = label + (issues.size ? ' · ' + [...issues].join(', ') : ' · Pass');
+  title.className = issues.size ? 'fail' : 'pass';
+  return !issues.size;
+}
+const results = await Promise.all(sizes.map(audit));
+const summary = document.querySelector('#summary');
+summary.textContent = results.filter(Boolean).length + ' / ' + sizes.length + ' viewports passed';
+summary.className = results.every(Boolean) ? 'pass' : 'fail';
+</script>
+</html>

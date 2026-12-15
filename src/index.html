@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#e8ebef">
+  <meta name="theme-color" content="#e2e7ec">
   <title>Forma · Desk Calculator</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff612b'/%3E%3Cpath d='M7 23L13 9M13 23L19 9M19 23L25 9' stroke='white' stroke-width='4'/%3E%3C/svg%3E">
   <style>/* CSS */</style>
@@ -13,11 +13,13 @@
     <header>
       <h1><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Forma</h1>
       <div class="tools">
+        <button class="tool" id="sound" aria-label="Key sounds" aria-pressed="false" title="Enable key sounds (M)">{{VolumeX}}{{Volume2}}</button>
         <button class="tool" id="history" aria-label="History" title="History (H)" aria-haspopup="dialog">{{History}}</button>
         <button class="tool" id="theme" aria-label="Switch to dark mode" title="Switch to dark mode">{{Moon}}{{Sun}}</button>
       </div>
     </header>
     <div class="screen">
+      <div class="status-strip" aria-hidden="true"><span id="mode">READY</span><span class="bars"></span></div>
       <div class="line">
         <button id="copy" class="tool" aria-label="Copy displayed value" title="Copy displayed value">{{Copy}}{{Check}}</button>
         <span id="expression"></span>
@@ -43,7 +45,7 @@
     <footer>
       <button class="tool" id="shortcuts" aria-haspopup="dialog">{{Keyboard}} Shortcuts</button>
       <span class="vents" aria-hidden="true"></span>
-      <span class="model">F–01</span>
+      <span class="model">F–01<span class="pilot" aria-hidden="true"></span></span>
     </footer>
   </main>
   <dialog aria-labelledby="heading">
@@ -63,6 +65,7 @@
           <dt>Percent</dt><dd>%</dd>
           <dt>Erase last digit</dt><dd>Backspace</dd>
           <dt>All clear</dt><dd>Esc</dd>
+          <dt>Toggle sound</dt><dd>M</dd>
           <dt>History</dt><dd>H</dd>
           <dt>Shortcuts</dt><dd>?</dd>
         </dl>

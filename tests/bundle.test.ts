@@ -28,18 +28,20 @@ class ElementStub {
   dataset: Record<string, string> = {};
   textContent = '';
   clientWidth = 256;
+  className = '';
   classList = { add() {}, remove() {}, toggle() {} };
   onclick!: () => void;
   append(child: ElementStub) { this.children.push(child); }
-  replaceChildren() { this.children = []; }
+  replaceChildren(row?: ElementStub) { this.children = row?.children ?? []; }
   showModal() { this.open = true; }
   close() { this.open = false; }
   toggleAttribute() {}
-  setAttribute() {}
+  attributes: Record<string, string> = {};
+  setAttribute(k: string, v: string) { this.attributes[k] = v; }
   focus() {}
 }
 
-function mounted() {
+function mounted(environment: Record<string, unknown> = {}) {
   const ids = new Map([...html.matchAll(/ id="([^"]+)"/g)].map(m => [m[1]!, new ElementStub()]));
   const element = (id: string) => ids.get(id)!;
   const dialog = new ElementStub();
@@ -51,12 +53,14 @@ function mounted() {
     querySelector: () => dialog,
     querySelectorAll: () => buttons,
     createElement: () => new ElementStub(),
+    createDocumentFragment: () => new ElementStub(),
     addEventListener: (event: string, listener: Function) => { events[event] = listener; }
   };
   runInNewContext(script, {
     document, HTMLButtonElement: ElementStub, setTimeout() {},
     window: { setTimeout() {}, clearTimeout() {} },
-    ResizeObserver: class { observe() {} }
+    ResizeObserver: class { observe() {} },
+    ...environment
   }, { timeout: 1500 });
   const tap = (key: string) => buttons.find(b => b.dataset.key === key)!.onclick();
   const type = (key: string) => events.keydown!({ key, preventDefault() {} });
@@ -68,7 +72,9 @@ test('mixed keypad and keyboard input reaches the shipped display', () => {
   ['0', '.', '1', '+'].forEach(tap);
   [',', '2', 'Enter'].forEach(type);
   assert.equal(element('spoken').textContent, '0.1 + 0.2 = 0.3');
-  assert.equal(element('digits').children.length, 3);
+  const row = element('digits').children;
+  assert.equal(row.at(-2)?.className, 'point');
+  assert.equal(row.at(-1)?.children.filter(piece => piece.className.endsWith('lit')).length, 5);
   type('Enter');
   assert.equal(element('spoken').textContent, '0.3 + 0.2 = 0.5');
 });
@@ -99,4 +105,55 @@ test('theme and shortcuts work with storage disabled', () => {
   type('?');
   assert.equal(element('help').hidden, false);
   assert.equal(element('journal').hidden, true);
+});
+
+test('sound is opt-in and unavailable Web Audio leaves the keypad working', async () => {
+  const { element, tap, type } = mounted();
+  const sound = element('sound');
+  assert.equal(sound.attributes['aria-pressed'], 'false');
+  type('m');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sound.attributes['aria-pressed'], 'false');
+  assert.equal(element('notice').textContent, 'Sound unavailable');
+  ['7', '*', '8', '='].forEach(tap);
+  assert.equal(element('spoken').textContent, '7 × 8 = 56');
+});
+
+test('restored audio preference creates no context until a keypad action', async () => {
+  const saves = new Map([['forma.sound', 'on']]);
+  let instances = 0;
+  class AudioContext {
+    state = 'suspended';
+    constructor() { instances++; }
+    resume() { return Promise.reject(Error('blocked')); }
+  }
+  const localStorage = {
+    getItem: (key: string) => saves.get(key),
+    setItem: (key: string, value: string) => saves.set(key, value)
+  };
+  const { element, tap } = mounted({ AudioContext, localStorage });
+  assert.equal(instances, 0);
+  assert.equal(element('sound').attributes['aria-pressed'], 'true');
+  tap('5');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(instances, 1);
+  assert.equal(saves.get('forma.sound'), 'off');
+  assert.equal(element('spoken').textContent.trim(), '5');
+});
+
+test('M toggles the sound preference and does not bubble through dialogs', () => {
+  const saves = new Map();
+  const localStorage = {
+    getItem: (key: string) => saves.get(key),
+    setItem: (key: string, value: string) => saves.set(key, value)
+  };
+  const { type, element } = mounted({ localStorage });
+  type('m');
+  assert.equal(saves.get('forma.sound'), 'on');
+  type('?');
+  type('m');
+  assert.equal(saves.get('forma.sound'), 'on');
+  element('close').onclick();
+  element('sound').onclick();
+  assert.equal(saves.get('forma.sound'), 'off');
 });

@@ -3,23 +3,26 @@ import { stripTypeScriptTypes } from 'node:module';
 import terser from '../vendor/terser.cjs';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const [page, engine, ui, css, pico, paths, picoLicense, iconLicense] = await Promise.all([
-  'src/index.html', 'src/calculator.ts', 'src/main.ts', 'src/style.css',
+const [page, engine, sound, display, ui, css, pico, paths, picoLicense, iconLicense] = await Promise.all([
+  'src/index.html', 'src/calculator.ts', 'src/sound.ts', 'src/display.ts', 'src/main.ts', 'src/style.css',
   'vendor/pico.min.css', 'vendor/icons.json', 'vendor/pico.LICENSE', 'vendor/lucide.LICENSE'
 ].map(read));
 
-// One named import connects the two files. Fail if the module graph changes.
-const link = /^import \{ ([\w, ]+) \} from '\.\/calculator\.ts';/;
-const controller = stripTypeScriptTypes(ui).trim();
-const core = stripTypeScriptTypes(engine).trim();
-const names = controller.match(link)?.[1];
-if (!names || /^import /m.test(controller.replace(link, '') + core)) throw Error('Unexpected imports');
-for (const name of names.split(', ')) {
-  if (!core.includes('export function ' + name + '(') && !core.includes('export const ' + name + ' ')) {
-    throw Error('Missing calculator export ' + name);
+// Only the controller imports modules. Inline each dependency in its own scope.
+const sources = new Map([['calculator', engine], ['sound', sound], ['display', display]]);
+const link = /^import \{ ([\w, ]+) \} from '\.\/(\w+)\.ts';/gm;
+const js = stripTypeScriptTypes(ui).replace(link, (_, names, name) => {
+  if (!sources.has(name)) throw Error('Unexpected module ' + name);
+  const source = stripTypeScriptTypes(sources.get(name));
+  sources.delete(name);
+  if (/^import /m.test(source)) throw Error('Expected a leaf module');
+  const exports = new Set(Array.from(source.matchAll(/^export (?:function|const|class) (\w+)/gm), m => m[1]));
+  for (const symbol of names.split(', ')) {
+    if (!exports.has(symbol)) throw Error('Missing export ' + symbol);
   }
-}
-const js = core.replace(/^export /gm, '') + '\n' + controller.replace(link, '');
+  return 'const {' + names + '} = (() => {\n' + source.replace(/^export /gm, '') + '\nreturn {' + names + '};})();';
+});
+if (sources.size || /^import /m.test(js)) throw Error('Check the controller imports');
 const { code } = await terser.minify(js, { module: true, ecma: 2022, compress: { passes: 2 }, mangle: true });
 if (!code || /<\/script/i.test(code)) throw Error('Unsafe or empty script');
 const styles = css.replace(/\s+/g, ' ').replace(/\s*([{}:;,>])\s*/g, '$1').replaceAll(';}','}');
