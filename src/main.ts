@@ -137,9 +137,14 @@ byId('copy').onclick = async () => {
 
 for (const button of buttons) button.onclick = () => input(button.dataset.key!);
 
+let tabNavigation = false;
+document.addEventListener('pointerdown', () => { tabNavigation = false; });
 document.addEventListener('keydown', event => {
   if (dialog.open || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
-  if (event.key === 'Enter' && event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible')) return;
+  // Tab navigation keeps native button activation. A pointer click or
+  // number shortcut must not turn the next Enter into another digit.
+  if (event.key === 'Enter' && tabNavigation && event.target instanceof HTMLButtonElement) return;
+  if (event.key === 'Tab') tabNavigation = true;
   const key = event.key.toLowerCase();
   if (key === 'h' || key === '?') {
     event.preventDefault();
@@ -151,6 +156,7 @@ document.addEventListener('keydown', event => {
   const button = buttons.find(b => b.dataset.key === action);
   if (!button) return;
   event.preventDefault();
+  tabNavigation = false;
   input(action);
   button.classList.add('pressed');
   setTimeout(() => button.classList.remove('pressed'), 100);

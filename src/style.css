@@ -127,3 +127,10 @@ dd {margin:0;text-align:right;font-weight:600}
   .keys {column-gap:8px}
   .vents {margin-right:35px}
 }
+output {display:block}
+#digits {white-space:nowrap}
+#digits.error {white-space:normal;text-align:right;line-height:1.1}
+@media (max-width:420px) {
+  body {grid-template-columns:minmax(0,1fr)}
+  .line {font-size:clamp(11px,3.35vw,14px)}
+}
