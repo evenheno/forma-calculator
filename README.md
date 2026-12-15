@@ -1,12 +1,21 @@
 # Forma · Desk calculator
 
+[Public GitHub repository](https://github.com/evenheno/forma-calculator) · [Commit history](https://github.com/evenheno/forma-calculator/commits/main/)
+
 A four-function calculator built in TypeScript for the [AI course entrance exercise](https://ai-course-premium-exam.vercel.app/). The submission includes a self-contained, offline HTML file. No backend, CDN, account or API key is required.
 
 ## Run it
 
 **From the submission ZIP**, extract the archive and open `dist/index.html` in a recent browser. The page includes its JavaScript, CSS, icon paths and license notices.
 
-**From source**, use Node.js 24 or newer with npm. Run these commands in the project root.
+**From GitHub**, use Git, Node.js 24 or newer and npm. Clone the public repository and enter the project directory.
+
+```sh
+git clone https://github.com/evenheno/forma-calculator.git
+cd forma-calculator
+```
+
+**From the project root**, run the tests and build the page.
 
 ```sh
 npm test
@@ -65,7 +74,7 @@ The build handles one named import from the calculator engine. It checks that co
 
 ## Verification and AI use
 
-The candidate selected a TypeScript web app, a UI library, a single optimized npm build, unit tests and a documented Git history. OpenAI Codex reviewed the brief, proposed the interface and arithmetic model, wrote the implementation and tests, ran checks, and prepared the documentation and archive. The work took place in one user-prompted development session.
+The candidate selected a TypeScript web app, a UI library, a single optimized npm build, unit tests and a documented Git history. OpenAI Codex reviewed the brief, proposed the interface and arithmetic model, wrote the implementation and tests, ran checks, and prepared the documentation and archive. The initial prompt covered the calculator and tests. Follow-up requests covered publishing the source on GitHub, verifying the commit history and preparing the submission ZIP.
 
 Feedback from the tools led to several changes. When registry access returned HTTP 403, the build was made independent of npm downloads. A failed CommonJS named import was replaced with a default import. An early test counted a CSS selector as a keypad button and was narrowed to button tags. The keyboard handler distinguishes Tab activation from mixed pointer and keyboard use.
 
